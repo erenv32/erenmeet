@@ -1,0 +1,45 @@
+{
+  "name": "birlikte",
+  "version": "0.1.0",
+  "description": "Arkadaşlarla sesli sohbet ve birlikte dizi izleme",
+  "main": "electron/main.js",
+  "scripts": {
+    "web": "vite",
+    "web:build": "vite build",
+    "start": "vite build && electron .",
+    "dist": "vite build && electron-builder --win nsis"
+  },
+  "author": "Eren",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@sapphi-red/web-noise-suppressor": "^0.4.2",
+    "livekit-client": "^2.26.2"
+  },
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.2",
+    "vite": "^8.4.1"
+  },
+  "productName": "Birlikte",
+  "private": true,
+  "build": {
+    "appId": "com.birlikte.masaustu",
+    "productName": "Birlikte",
+    "files": [
+      "electron/**",
+      "dist-web/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "cikti"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    }
+  }
+}

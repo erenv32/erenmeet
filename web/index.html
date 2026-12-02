@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>Birlikte</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- Giriş ekranı -->
+    <main id="giris" class="giris">
+      <h1>Birlikte</h1>
+      <p class="alt">Arkadaşlarınla sesli sohbet ve birlikte dizi izleme</p>
+      <form id="girisFormu">
+        <label>Adın <input id="ad" maxlength="32" required autocomplete="nickname" /></label>
+        <label>Oda <input id="oda" maxlength="48" required value="salon" /></label>
+        <label id="sunucuSatiri" hidden
+          >Sunucu kodu <input id="sunucu" maxlength="64" placeholder="LiveKit sandbox kimliği"
+        /></label>
+        <button type="submit" id="katilDugmesi">Katıl</button>
+        <p id="girisHata" class="hata" hidden></p>
+      </form>
+    </main>
+
+    <!-- Oda ekranı -->
+    <main id="oda-ekrani" class="oda" hidden>
+      <header class="ust">
+        <span id="odaAdi"></span>
+        <span id="baglanti" class="baglanti"></span>
+      </header>
+
+      <section id="sahne" class="sahne" hidden>
+        <div class="sahne-ici">
+          <video id="sahneVideo" autoplay playsinline muted></video>
+          <div class="sahne-araclar">
+            <span id="sahneKim"></span>
+            <label title="Yayının sesi">🔊 <input id="sahneSes" type="range" min="0" max="1" step="0.05" value="1" /></label>
+            <button id="tamEkran" type="button">⛶ Tam ekran</button>
+          </div>
+        </div>
+        <div id="digerYayinlar" class="diger-yayinlar"></div>
+      </section>
+
+      <section id="kisiler" class="kisiler"></section>
+
+      <footer class="alt-cubuk">
+        <button id="mikDugme" type="button" class="dugme">🎤<span>Mikrofon</span></button>
+        <button id="sagirDugme" type="button" class="dugme">🎧<span>Kulaklık</span></button>
+        <button id="ekranDugme" type="button" class="dugme">🖥️<span>Ekran paylaş</span></button>
+        <button id="ayarDugme" type="button" class="dugme">⚙️<span>Ayarlar</span></button>
+        <button id="ayrilDugme" type="button" class="dugme kirmizi">📞<span>Ayrıl</span></button>
+      </footer>
+    </main>
+
+    <!-- Ekran / pencere seçici (yalnızca masaüstü uygulamasında) -->
+    <dialog id="secici" class="pencere">
+      <h2>Neyi paylaşacaksın?</h2>
+      <p class="alt">Bir pencere seçersen yalnızca o pencerenin sesi gider. Ekranın tamamını seçersen bilgisayarın sesi gider (bu uygulamanınki hariç).</p>
+      <div id="kaynaklar" class="kaynaklar"></div>
+      <div class="satir">
+        <label><input type="checkbox" id="sesliPaylas" checked /> Sesi de paylaş</label>
+        <button type="button" id="seciciKapat">Vazgeç</button>
+      </div>
+    </dialog>
+
+    <!-- Ayarlar -->
+    <dialog id="ayarlar" class="pencere">
+      <h2>Ayarlar</h2>
+      <label>Mikrofon <select id="mikSecim"></select></label>
+      <label>Hoparlör <select id="hoparlorSecim"></select></label>
+      <label><input type="checkbox" id="gurultuBastir" checked /> Gürültü bastırma (cızırtıyı keser)</label>
+      <label>Ekran paylaşım kalitesi
+        <select id="kalite">
+          <option value="1080">1080p, 30 fps (önerilen)</option>
+          <option value="720">720p, 30 fps (zayıf internet)</option>
+          <option value="1440">1440p, 30 fps (çok iyi internet)</option>
+        </select>
+      </label>
+      <div class="satir"><span></span><button type="button" id="ayarKapat">Tamam</button></div>
+    </dialog>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
