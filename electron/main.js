@@ -101,7 +101,11 @@ function pencereSahibi(kaynakId) {
       ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(betik, "utf16le").toString("base64")],
       { timeout: 8000, windowsHide: true },
       (hata, cikti) => {
-        if (hata) return coz(null);
+        if (hata) {
+          console.log("[paylasim] pid bulunamadi: " + hata.message);
+          return coz(null);
+        }
+        console.log("[paylasim] pencere sahibi: " + String(cikti).trim());
         const [pid, ad = ""] = String(cikti).trim().split(/\s+/);
         coz(/^\d+$/.test(pid) && pid !== "0" ? { pid: Number(pid), ad } : null);
       },
@@ -148,6 +152,7 @@ app.whenReady().then(() => {
       const kaynak = kaynaklar.find((k) => k.id === secilen.id);
       if (!kaynak) return cevap({});
       const audio = await sesAygiti(kaynak);
+      console.log("[paylasim] kaynak=" + kaynak.id + " ses=" + JSON.stringify(audio));
       cevap(audio ? { video: kaynak, audio } : { video: kaynak });
     } catch (hata) {
       console.error("ekran paylaşımı", hata);

@@ -14,6 +14,7 @@ import { gurultuBastirici } from "./gurultu.js";
 
 const $ = (id) => document.getElementById(id);
 const masaustu = window.birlikteMasaustu ?? null; // Electron preload'ı veriyor
+const TELEFON = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 // ---- Ayarlar (bu cihazda saklanır) ----
 const kayit = {
@@ -102,7 +103,12 @@ async function katil(ad, odaAdi) {
       autoGainControl: true,
       deviceId: kayit.oku("mik", undefined),
     },
-    audioOutput: { deviceId: kayit.oku("hoparlor", undefined) },
+    // Telefonda ses çıkışını telefonun kendisi seçsin (kulaklık takılınca oraya geçer).
+    // Sayfadan çıkış aygıtı seçmek (setSinkId) Android'de güvenilir değil.
+    audioOutput: TELEFON ? undefined : { deviceId: kayit.oku("hoparlor", undefined) },
+    // Sesler doğrudan <audio> öğelerinden çalsın; Web Audio karıştırması telefonlarda
+    // askıda kalıp hiç ses vermeyebiliyor.
+    webAudioMix: false,
     publishDefaults: { dtx: true, red: true },
   });
   odaOlaylari(oda);
@@ -110,6 +116,7 @@ async function katil(ad, odaAdi) {
   await oda.connect(bilet.serverUrl, bilet.participantToken);
   // Katıl düğmesine basıldı: tarayıcı sesi çalmaya izin veriyor (telefonlar için şart).
   await oda.startAudio().catch(() => {});
+  sesAcDugmesi();
 
   $("giris").hidden = true;
   $("oda-ekrani").hidden = false;
@@ -127,9 +134,19 @@ async function katil(ad, odaAdi) {
 
 function ekranPaylasilabilir() {
   if (masaustu) return true;
-  const telefon = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  return !telefon && !!navigator.mediaDevices?.getDisplayMedia;
+  return !TELEFON && !!navigator.mediaDevices?.getDisplayMedia;
 }
+
+/** Tarayıcı ses çalmayı engellediyse kalıcı bir "dokun" düğmesi göster. */
+function sesAcDugmesi() {
+  $("sesAc").hidden = !oda || oda.canPlaybackAudio;
+}
+async function sesleriBaslat() {
+  await oda?.startAudio().catch(() => {});
+  for (const el of $("sesler").querySelectorAll("audio")) await el.play().catch(() => {});
+  sesAcDugmesi();
+}
+$("sesAc").onclick = sesleriBaslat;
 
 // ---- Oda olayları ----
 function odaOlaylari(r) {
@@ -163,12 +180,11 @@ function odaOlaylari(r) {
       }[durum];
       $("baglanti").textContent = yazi ?? "";
     })
-    .on(RoomEvent.AudioPlaybackStatusChanged, () => {
-      if (!r.canPlaybackAudio) alertBanner("Sesleri duymak için ekrana bir kez dokun.", () => r.startAudio());
-    })
+    .on(RoomEvent.AudioPlaybackStatusChanged, sesAcDugmesi)
     .on(RoomEvent.MediaDevicesError, (hata) => alertBanner("Cihaz hatası: " + hata.message))
     .on(RoomEvent.Disconnected, () => {
       $("sesler").replaceChildren();
+      $("sesAc").hidden = true;
       $("oda-ekrani").hidden = true;
       $("giris").hidden = false;
       oda = null;
@@ -456,8 +472,108 @@ $("ayarDugme").onclick = async () => {
   $("gurultuBastir").checked = kayit.oku("gurultu", true);
   $("kalite").value = kayit.oku("kalite", "1080");
   $("ayarlar").showModal();
+  teshisBaslat();
 };
 $("ayarKapat").onclick = () => $("ayarlar").close();
+
+// ---- Ses testi / teşhis ----
+// Telefonda ses gelmiyorsa nedenini görmek için: sayfa ses çalabiliyor mu, kimden ses
+// izi geliyor, içinde gerçekten ses var mı, çalan öğe çalıyor mu.
+let teshisZamanlayici = null;
+let olcumCtx = null;
+const olcerler = new Map(); // MediaStreamTrack -> AnalyserNode
+
+function sesSeviyesi(msTrack) {
+  try {
+    olcumCtx ??= new AudioContext();
+    if (olcumCtx.state === "suspended") olcumCtx.resume().catch(() => {});
+    let an = olcerler.get(msTrack);
+    if (!an) {
+      an = olcumCtx.createAnalyser();
+      olcumCtx.createMediaStreamSource(new MediaStream([msTrack])).connect(an);
+      olcerler.set(msTrack, an);
+    }
+    const d = new Float32Array(an.fftSize);
+    an.getFloatTimeDomainData(d);
+    return Math.sqrt(d.reduce((t, x) => t + x * x, 0) / d.length);
+  } catch {
+    return -1;
+  }
+}
+
+function teshisYaz() {
+  if (!$("ayarlar").open) {
+    clearInterval(teshisZamanlayici);
+    teshisZamanlayici = null;
+    return;
+  }
+  const satirlar = [];
+  satirlar.push("Cihaz: " + (masaustu ? "ErenMeet uygulaması" : TELEFON ? "telefon tarayıcısı" : "bilgisayar tarayıcısı"));
+  satirlar.push("Bağlantı: " + ($("baglanti").textContent || "-"));
+  satirlar.push("Ses çalma izni: " + (oda ? (oda.canPlaybackAudio ? "var" : "YOK (Sesleri yeniden başlat'a bas)") : "-"));
+  satirlar.push("Kulaklık düğmesi: " + (sagir ? "KAPALI (kimseyi duymuyorsun)" : "açık"));
+  if (oda) {
+    if (oda.remoteParticipants.size === 0) satirlar.push("Odada senden başka kimse yok.");
+    for (const kisi of oda.remoteParticipants.values()) {
+      for (const pub of kisi.audioTrackPublications.values()) {
+        const ad = pub.source === Track.Source.ScreenShareAudio ? "yayın sesi" : "mikrofon";
+        let satir = `${kisi.name} / ${ad}: `;
+        if (!pub.isSubscribed || !pub.track) {
+          satir += "ALINMIYOR";
+        } else {
+          const sv = sesSeviyesi(pub.track.mediaStreamTrack);
+          const cubuk =
+            sv < 0 ? "ölçülemedi" : "▮".repeat(Math.min(10, Math.round(sv * 60))).padEnd(10, "▯") + " " + sv.toFixed(3);
+          const el = pub.track.attachedElements[0];
+          const oge = el
+            ? (el.paused ? "DURAKLATILMIŞ" : "çalıyor") + `, ses %${Math.round(el.volume * 100)}` + (el.muted ? ", SESSİZDE" : "")
+            : "ÇALAN ÖĞE YOK";
+          satir += `gelen ses ${cubuk} | ${oge}` + (pub.isMuted ? " | karşı taraf kapattı" : "");
+        }
+        satirlar.push(satir);
+      }
+    }
+  }
+  $("teshis").textContent = satirlar.join("\n");
+}
+function teshisBaslat() {
+  teshisYaz();
+  teshisZamanlayici ??= setInterval(teshisYaz, 500);
+}
+
+/** 0,6 sn'lik 660 Hz bip: sayfanın kendisi ses çıkarabiliyor mu? */
+function bipAdresi() {
+  const hz = 44100;
+  const n = Math.round(hz * 0.6);
+  const b = new DataView(new ArrayBuffer(44 + n * 2));
+  const yaz = (o, m) => [...m].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  yaz(0, "RIFF");
+  b.setUint32(4, 36 + n * 2, true);
+  yaz(8, "WAVEfmt ");
+  b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true);
+  b.setUint16(22, 1, true);
+  b.setUint32(24, hz, true);
+  b.setUint32(28, hz * 2, true);
+  b.setUint16(32, 2, true);
+  b.setUint16(34, 16, true);
+  yaz(36, "data");
+  b.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++)
+    b.setInt16(44 + i * 2, Math.sin((2 * Math.PI * 660 * i) / hz) * 12000 * Math.min(1, (n - i) / 2000), true);
+  return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+}
+let bip = null;
+$("testSesi").onclick = async () => {
+  bip ??= new Audio(bipAdresi());
+  bip.currentTime = 0;
+  try {
+    await bip.play();
+  } catch (h) {
+    alertBanner("Test sesi çalınamadı: " + h.message);
+  }
+};
+$("sesYenile").onclick = sesleriBaslat;
 
 async function cihazlariDoldur() {
   const doldur = async (tur, secim, anahtar) => {
@@ -475,7 +591,8 @@ async function cihazlariDoldur() {
     secim.closest("label").hidden = cihazlar.length === 0;
   };
   await doldur("audioinput", $("mikSecim"), "mik");
-  await doldur("audiooutput", $("hoparlorSecim"), "hoparlor");
+  if (TELEFON) $("hoparlorSecim").closest("label").hidden = true;
+  else await doldur("audiooutput", $("hoparlorSecim"), "hoparlor");
 }
 $("mikSecim").onchange = async (e) => {
   kayit.yaz("mik", e.target.value);
@@ -521,5 +638,7 @@ window.__birlikte = { oda: () => oda };
 // Uzak seslerin çalındığı gizli kutu.
 const sesler = document.createElement("div");
 sesler.id = "sesler";
-sesler.hidden = true;
+// display:none yerine görünmez ama sayfada duran bir kutu: bazı telefon tarayıcıları
+// gizli öğelerdeki sesi çalmayabiliyor.
+sesler.style.cssText = "position:fixed;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:0;bottom:0";
 document.body.append(sesler);

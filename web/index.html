@@ -11,7 +11,7 @@
     <!-- Giriş ekranı -->
     <main id="giris" class="giris">
       <h1>ErenMeet</h1>
-      <p class="alt">Elif için özel :)</p>
+      <p class="alt">Deneme</p>
       <form id="girisFormu">
         <label>Adın <input id="ad" maxlength="32" required autocomplete="nickname" /></label>
         <label>Oda <input id="oda" maxlength="48" required value="salon" /></label>
@@ -29,6 +29,7 @@
         <span id="odaAdi"></span>
         <span id="baglanti" class="baglanti"></span>
       </header>
+      <button id="sesAc" type="button" class="ses-ac" hidden>🔊 Sesleri duymak için buraya dokun</button>
 
       <section id="sahne" class="sahne" hidden>
         <div class="sahne-ici">
@@ -77,6 +78,13 @@
           <option value="1440">1440p, 30 fps (çok iyi internet)</option>
         </select>
       </label>
+      <h3>Ses testi</h3>
+      <p class="alt">Ses gelmiyorsa önce "Test sesi çal"a bas. Sonra bu bölümün ekran görüntüsünü Eren'e gönder.</p>
+      <div class="satir sola">
+        <button type="button" id="testSesi">🔔 Test sesi çal</button>
+        <button type="button" id="sesYenile">🔄 Sesleri yeniden başlat</button>
+      </div>
+      <pre id="teshis" class="teshis"></pre>
       <div class="satir"><span></span><button type="button" id="ayarKapat">Tamam</button></div>
     </dialog>
 
