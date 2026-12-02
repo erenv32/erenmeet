@@ -1,4 +1,4 @@
-// Birlikte: sesli sohbet + sesli ekran paylaşımı.
+// ErenMeet: sesli sohbet + sesli ekran paylaşımı.
 // Ses ve görüntüyü LiveKit taşıyor; bu dosya yalnızca arayüz.
 // Aynı sayfa hem masaüstü uygulamasında (Electron) hem telefonda tarayıcıda çalışıyor.
 

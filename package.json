@@ -1,5 +1,5 @@
 {
-  "name": "birlikte",
+  "name": "erenmeet",
   "version": "0.1.0",
   "description": "Arkadaşlarla sesli sohbet ve birlikte dizi izleme",
   "main": "electron/main.js",
@@ -21,11 +21,11 @@
     "playwright-core": "^1.65.2",
     "vite": "^8.4.1"
   },
-  "productName": "Birlikte",
+  "productName": "ErenMeet",
   "private": true,
   "build": {
-    "appId": "com.birlikte.masaustu",
-    "productName": "Birlikte",
+    "appId": "com.erenmeet.masaustu",
+    "productName": "ErenMeet",
     "files": [
       "electron/**",
       "dist-web/**",
@@ -40,6 +40,7 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false
-    }
+    },
+    "publish": null
   }
 }

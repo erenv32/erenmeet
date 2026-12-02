@@ -1,4 +1,4 @@
-// Birlikte masaüstü uygulaması (Windows).
+// ErenMeet masaüstü uygulaması (Windows).
 //
 // Arayüz web/ klasöründe; telefonlar aynı sayfayı tarayıcıdan açıyor.
 // Masaüstünün ek işi ekran paylaşımı: kendi seçicimizi gösteriyoruz ve
@@ -15,7 +15,7 @@ const { pathToFileURL } = require("node:url");
 const GELISTIRME = process.env.BIRLIKTE_DEV_URL; // npm run dev sırasında Vite adresi
 const WEB_KLASORU = path.join(__dirname, "..", "dist-web");
 
-// Sayfa app://birlikte/ adresinden açılıyor: file:// yerine güvenli bir köken
+// Sayfa app://erenmeet/ adresinden açılıyor: file:// yerine güvenli bir köken
 // olsun ki mikrofon, AudioWorklet ve wasm sorunsuz çalışsın.
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -35,7 +35,7 @@ function pencereAc() {
     minWidth: 420,
     minHeight: 500,
     backgroundColor: "#15161a",
-    title: "Birlikte",
+    title: "ErenMeet",
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -45,7 +45,7 @@ function pencereAc() {
       backgroundThrottling: false,
     },
   });
-  pencere.loadURL(GELISTIRME || "app://birlikte/index.html");
+  pencere.loadURL(GELISTIRME || "app://erenmeet/index.html");
   // Dış linkler tarayıcıda açılsın.
   pencere.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
@@ -71,7 +71,7 @@ ipcMain.handle("kaynaklar", async () => {
     thumbnailSize: { width: 384, height: 216 },
   });
   return kaynaklar
-    .filter((k) => k.name !== "Birlikte") // kendi penceremiz
+    .filter((k) => k.name !== "ErenMeet") // kendi penceremiz
     .map((k) => ({
       id: k.id,
       ad: k.name,
@@ -135,7 +135,7 @@ app.whenReady().then(() => {
 
   const s = session.defaultSession;
   // Mikrofon ve ekran izni: yalnızca kendi sayfamız için.
-  const bizden = (url) => url.startsWith("app://birlikte/") || (GELISTIRME && url.startsWith(GELISTIRME));
+  const bizden = (url) => url.startsWith("app://erenmeet/") || (GELISTIRME && url.startsWith(GELISTIRME));
   s.setPermissionRequestHandler((wc, izin, cevap) => {
     cevap(bizden(wc.getURL()) && ["media", "display-capture", "fullscreen", "speaker-selection"].includes(izin));
   });
