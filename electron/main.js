@@ -21,6 +21,9 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
+// Testlerde aynı bilgisayarda iki ayrı kişi açabilmek için ayrı profil klasörü.
+if (process.env.BIRLIKTE_PROFIL) app.setPath("userData", process.env.BIRLIKTE_PROFIL);
+
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let pencere = null;

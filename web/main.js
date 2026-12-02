@@ -496,6 +496,9 @@ function alertBanner(metin, tiklaninca) {
   s._t = setTimeout(() => (s.hidden = true), 8000);
 }
 
+// Hata ayıklama ve otomatik testler için.
+window.__birlikte = { oda: () => oda };
+
 // Uzak seslerin çalındığı gizli kutu.
 const sesler = document.createElement("div");
 sesler.id = "sesler";
