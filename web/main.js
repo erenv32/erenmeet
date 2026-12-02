@@ -9,7 +9,6 @@ import {
   TokenSource,
   ConnectionState,
   AudioPresets,
-  ScreenSharePresets,
 } from "livekit-client";
 import { gurultuBastirici } from "./gurultu.js";
 
@@ -37,9 +36,9 @@ const GOMULU_SUNUCU = import.meta.env.VITE_LIVEKIT_SANDBOX_ID || "";
 const sunucuKodu = () => GOMULU_SUNUCU || kayit.oku("sunucu", "");
 
 const KALITE = {
-  720: { cozunurluk: { width: 1280, height: 720, frameRate: 30 }, bitHizi: 2_500_000 },
-  1080: { cozunurluk: { width: 1920, height: 1080, frameRate: 30 }, bitHizi: 6_000_000 },
-  1440: { cozunurluk: { width: 2560, height: 1440, frameRate: 30 }, bitHizi: 10_000_000 },
+  720: { cozunurluk: { width: 1280, height: 720, frameRate: 30 }, bitHizi: 3_000_000 },
+  1080: { cozunurluk: { width: 1920, height: 1080, frameRate: 30 }, bitHizi: 5_000_000 },
+  1440: { cozunurluk: { width: 2560, height: 1440, frameRate: 30 }, bitHizi: 8_000_000 },
 };
 
 // ---- Durum ----
@@ -246,9 +245,24 @@ $("ekranDugme").onclick = async () => {
   if (masaustu) {
     await seciciAc();
   } else {
+    // Tarayıcıda sekme paylaşınca bazı tarayıcılar (Brave dahil) sekmenin sesini
+    // paylaşan kişiye çalmıyor. Masaüstü uygulamasında bu sorun yok.
+    alertBanner("İpucu: Tarayıcıdan paylaşınca dizinin sesini sen duymayabilirsin. Paylaşım için ErenMeet uygulamasını kullan.");
     await paylasimiBaslat(true);
   }
 };
+
+/** Yalnızca ölçüm testleri için: farklı kodek/katman ayarlarını denemek. */
+function kodlayiciDenemesi() {
+  const d = kayit.oku("deneme", null);
+  if (!d) return {};
+  const o = { ...d };
+  if (o.katmansiz) {
+    o.screenShareSimulcastLayers = [];
+    delete o.katmansiz;
+  }
+  return o;
+}
 
 async function paylasimiBaslat(sesli) {
   const k = KALITE[kayit.oku("kalite", "1080")] ?? KALITE[1080];
@@ -266,15 +280,20 @@ async function paylasimiBaslat(sesli) {
         selfBrowserSurface: "exclude",
       },
       {
-        videoCodec: "vp9",
-        backupCodec: true,
+        // Ölçümle seçildi (2026-12-02, test-olcum.cjs): VP9 + düşük katmanla yayın
+        // 720p / 12-15 fps'de takılı kalıyordu (yüksek katman hiç açılmadı) ve
+        // izleyenlerde yazılımla çözülüyordu. Tek katmanlı VP8: 30 fps, donma yok denecek kadar az,
+        // telefonlarda da sorunsuz çözülüyor. H264 (OpenH264) bant tahmininde çok yavaş açıldı.
+        videoCodec: "vp8",
+        backupCodec: false,
         screenShareEncoding: { maxBitrate: k.bitHizi, maxFramerate: 30 },
-        screenShareSimulcastLayers: [ScreenSharePresets.h720fps15],
+        screenShareSimulcastLayers: [],
         degradationPreference: "balanced",
         audioPreset: AudioPresets.musicHighQualityStereo,
         dtx: false,
         red: false,
         forceStereo: true,
+        ...kodlayiciDenemesi(),
       },
     );
     odaktaki = oda.localParticipant.identity;
