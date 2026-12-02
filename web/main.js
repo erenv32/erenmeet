@@ -10,7 +10,7 @@ import {
   ConnectionState,
   AudioPresets,
 } from "livekit-client";
-import { gurultuBastirici } from "./gurultu.js";
+import { mikrofonIslemcisi } from "./gurultu.js";
 
 const $ = (id) => document.getElementById(id);
 const masaustu = window.birlikteMasaustu ?? null; // Electron preload'ı veriyor
@@ -109,7 +109,8 @@ async function katil(ad, odaAdi) {
     // Sesler doğrudan <audio> öğelerinden çalsın; Web Audio karıştırması telefonlarda
     // askıda kalıp hiç ses vermeyebiliyor.
     webAudioMix: false,
-    publishDefaults: { dtx: true, red: true },
+    // DTX kapalı: sessizlikte gönderimi kesmek cümle sonlarını kırpabiliyor.
+    publishDefaults: { dtx: false, red: true },
   });
   odaOlaylari(oda);
 
@@ -125,6 +126,7 @@ async function katil(ad, odaAdi) {
 
   try {
     await mikrofonAc(true);
+    mikAyarDegisti();
   } catch (hata) {
     console.error(hata);
     alertBanner("Mikrofon açılamadı. Tarayıcının mikrofon iznini kontrol et.");
@@ -185,6 +187,8 @@ function odaOlaylari(r) {
     .on(RoomEvent.Disconnected, () => {
       $("sesler").replaceChildren();
       $("sesAc").hidden = true;
+      $("basKonus").hidden = true;
+      masaustu?.basKonusAyarla?.({ acik: false });
       $("oda-ekrani").hidden = true;
       $("giris").hidden = false;
       oda = null;
@@ -193,31 +197,68 @@ function odaOlaylari(r) {
 }
 
 // ---- Mikrofon ----
-let bastirici = null;
+const mikAyarlari = () => ({
+  gurultu: kayit.oku("gurultu", true),
+  mod: kayit.oku("mikMod", "algila"),
+  esikDb: kayit.oku("esikDb", -50),
+});
+let sonSeviye = { db: -100, acik: false };
+const mikIslemci = mikrofonIslemcisi(mikAyarlari, (s) => {
+  sonSeviye = s;
+  seviyeCiz();
+});
 
 async function mikrofonAc(ac) {
   await oda.localParticipant.setMicrophoneEnabled(ac);
-  if (ac) await gurultuUygula();
+  if (ac) await islemciTak();
   ciz();
 }
 
-async function gurultuUygula() {
-  const pub = oda?.localParticipant.getTrackPublication(Track.Source.Microphone);
-  const track = pub?.track;
-  if (!track) return;
-  const istenen = kayit.oku("gurultu", true);
-  const aktif = track.getProcessor?.()?.name === "rnnoise";
+async function islemciTak() {
+  const track = oda?.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
+  if (!track || track.getProcessor?.() === mikIslemci) return;
   try {
-    if (istenen && !aktif) {
-      bastirici ??= gurultuBastirici();
-      await track.setProcessor(bastirici);
-    } else if (!istenen && aktif) {
-      await track.stopProcessor();
-    }
+    await track.setProcessor(mikIslemci);
   } catch (hata) {
-    // Gürültü bastırma çalışmazsa ses yine gitsin (tarayıcının kendi bastırması açık).
-    console.warn("gürültü bastırma açılamadı", hata);
+    // İşleme çalışmazsa ses yine gitsin (tarayıcının kendi bastırması açık).
+    console.warn("mikrofon işleme açılamadı", hata);
   }
+}
+
+function mikAyarDegisti() {
+  mikIslemci.guncelle();
+  basKonusGoster();
+  masaustu?.basKonusAyarla?.({ acik: mikAyarlari().mod === "bas", tus: kayit.oku("basTus", null) });
+}
+
+// Bas-Konuş: masaüstünde global tuş (uygulama arka plandayken de), telefonda ekrandaki düğme.
+masaustu?.basKonusDinle?.((basili) => {
+  mikIslemci.basKonus(basili);
+  $("basKonus").classList.toggle("basili", basili);
+});
+function basKonusGoster() {
+  $("basKonus").hidden = !oda || mikAyarlari().mod !== "bas";
+}
+const basKonusDugme = $("basKonus");
+const bas = (d) => (e) => {
+  e.preventDefault();
+  mikIslemci.basKonus(d);
+  basKonusDugme.classList.toggle("basili", d);
+};
+basKonusDugme.addEventListener("pointerdown", bas(true));
+basKonusDugme.addEventListener("pointerup", bas(false));
+basKonusDugme.addEventListener("pointercancel", bas(false));
+basKonusDugme.addEventListener("pointerleave", bas(false));
+
+// Ayarlardaki ses ölçüsü: canlı seviye ve eşik çizgisi.
+const OLCU_MIN = -80;
+const OLCU_MAX = -3;
+const yuzde = (db) => Math.max(0, Math.min(100, ((db - OLCU_MIN) / (OLCU_MAX - OLCU_MIN)) * 100));
+function seviyeCiz() {
+  if (!$("ayarlar").open) return;
+  $("olcuDolu").style.width = yuzde(sonSeviye.db) + "%";
+  $("olcuDolu").classList.toggle("acik", sonSeviye.acik);
+  $("olcuEsik").style.left = yuzde(mikAyarlari().esikDb) + "%";
 }
 
 $("mikDugme").onclick = async () => {
@@ -471,6 +512,9 @@ $("ayarDugme").onclick = async () => {
   await cihazlariDoldur();
   $("gurultuBastir").checked = kayit.oku("gurultu", true);
   $("kalite").value = kayit.oku("kalite", "1080");
+  $("mikMod").value = mikAyarlari().mod;
+  $("esik").value = mikAyarlari().esikDb;
+  mikModGoster();
   $("ayarlar").showModal();
   teshisBaslat();
 };
@@ -597,16 +641,42 @@ async function cihazlariDoldur() {
 $("mikSecim").onchange = async (e) => {
   kayit.yaz("mik", e.target.value);
   await oda?.switchActiveDevice("audioinput", e.target.value);
-  await gurultuUygula();
+  await islemciTak();
 };
 $("hoparlorSecim").onchange = async (e) => {
   kayit.yaz("hoparlor", e.target.value);
   await oda?.switchActiveDevice("audiooutput", e.target.value);
 };
-$("gurultuBastir").onchange = async (e) => {
+$("gurultuBastir").onchange = (e) => {
   kayit.yaz("gurultu", e.target.checked);
-  await gurultuUygula();
+  mikAyarDegisti();
 };
+$("mikMod").onchange = (e) => {
+  kayit.yaz("mikMod", e.target.value);
+  mikModGoster();
+  mikAyarDegisti();
+};
+$("esik").oninput = (e) => {
+  kayit.yaz("esikDb", Number(e.target.value));
+  mikAyarDegisti();
+  seviyeCiz();
+};
+$("tusAta").onclick = async () => {
+  $("tusAta").textContent = "Bir tuşa bas…";
+  const t = await masaustu.basKonusTusAta();
+  kayit.yaz("basTus", t);
+  $("tusAta").textContent = "Değiştir";
+  $("basTusAdi").textContent = t?.ad ?? "-";
+  mikAyarDegisti();
+};
+function mikModGoster() {
+  const mod = mikAyarlari().mod;
+  $("esikSatiri").hidden = mod !== "algila";
+  $("basSatiri").hidden = mod !== "bas";
+  $("basMasaustu").hidden = !masaustu;
+  $("basTelefon").hidden = !!masaustu;
+  $("basTusAdi").textContent = kayit.oku("basTus", null)?.ad ?? "atanmadı";
+}
 $("kalite").onchange = (e) => kayit.yaz("kalite", e.target.value);
 
 $("ayrilDugme").onclick = () => oda?.disconnect();

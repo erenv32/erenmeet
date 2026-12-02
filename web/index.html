@@ -45,6 +45,7 @@
 
       <section id="kisiler" class="kisiler"></section>
 
+      <button id="basKonus" type="button" class="bas-konus" hidden>🎙️ Bas konuş (basılı tut)</button>
       <footer class="alt-cubuk">
         <button id="mikDugme" type="button" class="dugme">🎤<span>Mikrofon</span></button>
         <button id="sagirDugme" type="button" class="dugme">🎧<span>Kulaklık</span></button>
@@ -70,7 +71,25 @@
       <h2>Ayarlar</h2>
       <label>Mikrofon <select id="mikSecim"></select></label>
       <label>Hoparlör <select id="hoparlorSecim"></select></label>
-      <label><input type="checkbox" id="gurultuBastir" checked /> Gürültü bastırma (cızırtıyı keser)</label>
+      <label><input type="checkbox" id="gurultuBastir" checked /> Gürültü bastırma (cızırtı, fan sesi)</label>
+      <label>Mikrofon ne zaman gitsin?
+        <select id="mikMod">
+          <option value="algila">Konuşunca (hassasiyet ayarlı)</option>
+          <option value="bas">Bas-Konuş (tuşa basılıyken)</option>
+          <option value="acik">Hep açık</option>
+        </select>
+      </label>
+      <div id="esikSatiri">
+        <label for="esik">Giriş hassasiyeti: konuşurken çubuk çizginin sağına geçmeli, sessizken solunda kalmalı.
+          Klavye ve koridor sesi çizgiyi geçiyorsa çizgiyi sağa çek.</label>
+        <div class="olcu"><div id="olcuDolu" class="olcu-dolu"></div><div id="olcuEsik" class="olcu-esik"></div></div>
+        <input id="esik" type="range" min="-80" max="-3" step="1" value="-50" class="esik" />
+      </div>
+      <div id="basSatiri" hidden>
+        <p id="basMasaustu" class="alt">Tuş: <b id="basTusAdi">-</b> <button type="button" id="tusAta">Değiştir</button><br />
+          Uygulama arka plandayken de çalışır (örneğin dizi izlerken).</p>
+        <p id="basTelefon" class="alt">Konuşurken ekranın altındaki <b>Bas konuş</b> düğmesini basılı tut.</p>
+      </div>
       <label>Ekran paylaşım kalitesi
         <select id="kalite">
           <option value="1080">1080p, 30 fps (önerilen)</option>

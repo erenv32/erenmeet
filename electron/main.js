@@ -129,6 +129,78 @@ async function sesAygiti(kaynak) {
   return { id: `applicationLoopback:${sahip.pid}`, name: kaynak.name || "Uygulama sesi" };
 }
 
+// ---- Bas-Konuş: global tuş ----
+// Electron'un globalShortcut'ı tuşun bırakıldığını bildirmiyor; uiohook tüm klavyeyi dinliyor.
+// Yalnızca Bas-Konuş açıkken çalışıyor ve yalnızca seçilen tuşun bas/bırak bilgisini iletiyor.
+let kanca = null;
+let basTus = null; // { kod, ad }
+let basili = false;
+let tusBekleyen = null;
+
+function kancaGerekli() {
+  return !!basTus || !!tusBekleyen;
+}
+function kancayiAyarla() {
+  try {
+    if (!kanca) {
+      const { uIOhook, UiohookKey } = require("uiohook-napi");
+      const adlar = Object.fromEntries(Object.entries(UiohookKey).map(([ad, kod]) => [kod, ad]));
+      kanca = { uIOhook, adlar, calisiyor: false };
+      uIOhook.on("keydown", (e) => {
+        if (tusBekleyen) {
+          const t = { kod: e.keycode, ad: adlar[e.keycode] ?? "Tuş " + e.keycode };
+          tusBekleyen(t);
+          tusBekleyen = null;
+          if (!basTus) kancayiAyarla();
+          return;
+        }
+        if (basTus && e.keycode === basTus.kod && !basili) {
+          basili = true;
+          pencere?.webContents.send("bas:durum", true);
+        }
+      });
+      uIOhook.on("keyup", (e) => {
+        if (basTus && e.keycode === basTus.kod && basili) {
+          basili = false;
+          pencere?.webContents.send("bas:durum", false);
+        }
+      });
+    }
+    if (kancaGerekli() && !kanca.calisiyor) {
+      kanca.uIOhook.start();
+      kanca.calisiyor = true;
+    } else if (!kancaGerekli() && kanca.calisiyor) {
+      kanca.uIOhook.stop();
+      kanca.calisiyor = false;
+    }
+  } catch (hata) {
+    console.error("bas-konuş tuşu dinlenemedi", hata);
+  }
+}
+
+ipcMain.handle("bas:ayarla", (_e, ayar) => {
+  basTus = ayar?.acik && Number.isInteger(ayar?.tus?.kod) ? { kod: ayar.tus.kod, ad: String(ayar.tus.ad) } : null;
+  if (!basTus && basili) {
+    basili = false;
+    pencere?.webContents.send("bas:durum", false);
+  }
+  kancayiAyarla();
+});
+ipcMain.handle(
+  "bas:tusAta",
+  () =>
+    new Promise((coz) => {
+      tusBekleyen = coz;
+      kancayiAyarla();
+    }),
+);
+
+app.on("will-quit", () => {
+  try {
+    if (kanca?.calisiyor) kanca.uIOhook.stop();
+  } catch {}
+});
+
 app.whenReady().then(() => {
   protocol.handle("app", (istek) => {
     const yol = decodeURIComponent(new URL(istek.url).pathname);

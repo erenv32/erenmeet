@@ -127,3 +127,15 @@ input[type="checkbox"], input[type="range"] { width: auto; }
   white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto;
 }
 .pencere h3 { margin: 18px 0 6px; }
+
+/* Mikrofon hassasiyeti ölçüsü ve Bas-Konuş */
+.olcu { position: relative; height: 14px; border-radius: 7px; background: var(--panel2); overflow: hidden; margin: 4px 0; }
+.olcu-dolu { position: absolute; inset: 0 auto 0 0; width: 0; background: #6b7280; transition: width 0.05s linear; }
+.olcu-dolu.acik { background: var(--yesil); }
+.olcu-esik { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; }
+input.esik { width: 100%; margin-bottom: 12px; }
+.bas-konus {
+  margin: 0 16px 8px; padding: 18px; font-size: 17px; font-weight: 600; user-select: none; touch-action: none;
+  background: var(--panel2);
+}
+.bas-konus.basili { background: var(--yesil); color: #0b1f14; }
